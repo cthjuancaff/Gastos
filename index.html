@@ -268,7 +268,7 @@
 
         // Constants & State
         const LIMITS = { fijos: 600, ocio: 400, total: 1000 };
-        let appState = { fijos: [], ocio: [], months: [] };
+        let appState = { fijos: [], ocio: [], months: [], monthSummaries: {} };
         let selectedMonth = "";
 
         // Helper: Format Currency
@@ -312,6 +312,9 @@
                     if (Array.isArray(data.months)) {
                         appState.months = data.months;
                     }
+                    if (data.monthSummaries && typeof data.monthSummaries === 'object') {
+                        appState.monthSummaries = data.monthSummaries;
+                    }
                     updateMonthSelect();
                     render();
                 }
@@ -326,7 +329,6 @@
             const select = document.getElementById('monthSelect');
             if (!select) return;
             select.innerHTML = '<option value="">Mes actual</option>';
-            // Mostrar primero los meses más recientes
             const sortedMonths = [...appState.months].reverse();
             sortedMonths.forEach(m => {
                 const opt = document.createElement('option');
@@ -427,7 +429,6 @@
                 try {
                     const url = `${API_URL}?action=clear`;
                     await fetch(url, { mode: 'no-cors' });
-                    // Esperar brevemente a que Sheets cree la pestaña y recargar lista de meses
                     setTimeout(() => {
                         loadData("");
                         showToast("Mes cerrado y guardado en el historial");
@@ -551,7 +552,7 @@
                 `).join('');
             }
 
-            // Render Archived Months List (from Google Sheets tabs)
+            // Render Archived Months List with Summary & Limit Status
             const sortedMonths = [...appState.months].reverse();
             document.getElementById('historyCount').textContent = `${sortedMonths.length} meses guardados`;
             const historyList = document.getElementById('historyList');
@@ -560,20 +561,64 @@
             } else {
                 historyList.innerHTML = sortedMonths.map(monthCode => {
                     const isSelected = monthCode === selectedMonth;
+                    const sum = (appState.monthSummaries && appState.monthSummaries[monthCode]) || {
+                        fijosSpent: 0,
+                        ocioSpent: 0,
+                        totalSpent: 0,
+                        fijosCount: 0,
+                        ocioCount: 0
+                    };
+
+                    const fijosDiff = LIMITS.fijos - sum.fijosSpent;
+                    const ocioDiff = LIMITS.ocio - sum.ocioSpent;
+                    const totalDiff = LIMITS.total - sum.totalSpent;
+
+                    const globalBadge = totalDiff >= 0
+                        ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full"><i class="fa-solid fa-check"></i> +${formatCurrency(totalDiff)} sobrantes</span>`
+                        : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full"><i class="fa-solid fa-triangle-exclamation"></i> ${formatCurrency(Math.abs(totalDiff))} excedidos</span>`;
+
+                    const fijosSub = fijosDiff >= 0
+                        ? `<span class="block text-[10px] text-emerald-600">+${formatCurrency(fijosDiff)} disp.</span>`
+                        : `<span class="block text-[10px] text-rose-600">-${formatCurrency(Math.abs(fijosDiff))} exc.</span>`;
+
+                    const ocioSub = ocioDiff >= 0
+                        ? `<span class="block text-[10px] text-emerald-600">+${formatCurrency(ocioDiff)} disp.</span>`
+                        : `<span class="block text-[10px] text-rose-600">-${formatCurrency(Math.abs(ocioDiff))} exc.</span>`;
+
                     return `
-                    <div class="p-4 ${isSelected ? 'bg-indigo-50/70 border-indigo-200' : 'bg-slate-50 border-slate-100'} rounded-xl border flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-9 h-9 rounded-lg ${isSelected ? 'bg-indigo-600 text-white' : 'bg-indigo-100 text-indigo-600'} flex items-center justify-center shrink-0">
+                    <div class="p-4 ${isSelected ? 'bg-indigo-50/70 border-indigo-200' : 'bg-slate-50 border-slate-100'} rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-lg ${isSelected ? 'bg-indigo-600 text-white' : 'bg-indigo-100 text-indigo-600'} flex items-center justify-center shrink-0 mt-0.5">
                                 <i class="fa-solid fa-calendar-days text-sm"></i>
                             </div>
                             <div>
-                                <h4 class="font-bold text-slate-800 text-sm">${formatMonthLabel(monthCode)}</h4>
-                                <p class="text-xs text-slate-400">Pestaña: ${monthCode}</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h4 class="font-bold text-slate-800 text-sm">${formatMonthLabel(monthCode)}</h4>
+                                    ${globalBadge}
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">Pestaña: ${monthCode}</p>
                             </div>
                         </div>
-                        <button onclick="changeMonth('${monthCode}')" class="${isSelected ? 'bg-indigo-600 text-white' : 'bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200'} text-xs font-semibold px-3.5 py-2 rounded-xl transition shrink-0">
-                            ${isSelected ? 'Viendo ahora' : 'Ver detalle'}
-                        </button>
+
+                        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-4 text-xs">
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Fijos (${sum.fijosCount})</span>
+                                <span class="font-semibold text-blue-600">${formatCurrency(sum.fijosSpent)}</span>
+                                ${fijosSub}
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Ocio (${sum.ocioCount})</span>
+                                <span class="font-semibold text-amber-600">${formatCurrency(sum.ocioSpent)}</span>
+                                ${ocioSub}
+                            </div>
+                            <div class="border-l border-slate-200 pl-4">
+                                <span class="text-slate-400 block text-[10px]">Total Gastado</span>
+                                <span class="font-bold text-indigo-600 text-sm">${formatCurrency(sum.totalSpent)}</span>
+                            </div>
+                            <button onclick="changeMonth('${monthCode}')" class="${isSelected ? 'bg-indigo-600 text-white' : 'bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200'} text-xs font-semibold px-3.5 py-2 rounded-xl transition shrink-0">
+                                ${isSelected ? 'Viendo ahora' : 'Ver detalle'}
+                            </button>
+                        </div>
                     </div>
                 `}).join('');
             }
