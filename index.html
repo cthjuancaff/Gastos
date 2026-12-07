@@ -14,11 +14,18 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- FontAwesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         body { font-family: 'Inter', sans-serif; }
+        @keyframes fadeInSlide {
+            from { opacity: 0; transform: translateY(10px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .slide-enter {
+            animation: fadeInSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-12">
@@ -252,6 +259,38 @@
 
     </main>
 
+    <!-- Wrapped / Resumen Modal -->
+    <div id="wrappedModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 text-white rounded-3xl border border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Story Progress Bars -->
+            <div id="wrappedProgressBars" class="grid gap-1.5 px-4 pt-4 bg-slate-900"></div>
+
+            <!-- Top Controls -->
+            <div class="flex items-center justify-between px-5 pt-3 pb-2">
+                <span class="text-[11px] font-bold uppercase tracking-widest text-fuchsia-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-sparkles"></i> Resumen
+                </span>
+                <button onclick="closeWrappedModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition" title="Cerrar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Slide Content -->
+            <div id="wrappedSlideContainer" class="px-6 py-4 overflow-y-auto flex-1"></div>
+
+            <!-- Bottom Navigation -->
+            <div class="px-6 py-4 bg-slate-950/60 border-t border-white/10 flex items-center justify-between gap-3">
+                <button id="wrappedPrevBtn" onclick="prevWrappedSlide()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-30 disabled:pointer-events-none">
+                    <i class="fa-solid fa-chevron-left"></i> Anterior
+                </button>
+                <span id="wrappedStepIndicator" class="text-xs text-slate-400 font-medium">1 / 4</span>
+                <button id="wrappedNextBtn" onclick="nextWrappedSlide()" class="px-4 py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5">
+                    Siguiente <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom Notification Toast -->
     <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-3 z-50 text-sm">
         <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
@@ -271,6 +310,10 @@
         let appState = { fijos: [], ocio: [], months: [], monthSummaries: {} };
         let selectedMonth = "";
 
+        // Wrapped State
+        let wrappedData = null;
+        let wrappedSlideIndex = 0;
+
         // Helper: Format Currency
         function formatCurrency(amount) {
             return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(amount);
@@ -284,6 +327,7 @@
 
         // Helper: Format Month Label (e.g. "2026-12" -> "Diciembre 2026")
         function formatMonthLabel(sheetName) {
+            if (!sheetName) return "Mes cerrado";
             const match = sheetName.match(/^(\d{4})-(\d{2})(.*)$/);
             if (!match) return sheetName;
             const year = parseInt(match[1], 10);
@@ -407,7 +451,7 @@
             }
         }
 
-        // Close Month / Reset
+        // Close Month / Reset + Launch Resumen
         async function closeCurrentMonth() {
             if (selectedMonth !== "") return;
 
@@ -420,6 +464,11 @@
                 return;
             }
 
+            const now = new Date();
+            const fallbackCode = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const snapshotFijos = [...appState.fijos];
+            const snapshotOcio = [...appState.ocio];
+
             appState.fijos = [];
             appState.ocio = [];
             render();
@@ -429,13 +478,303 @@
                 try {
                     const url = `${API_URL}?action=clear`;
                     await fetch(url, { mode: 'no-cors' });
-                    setTimeout(() => {
-                        loadData("");
+                    setTimeout(async () => {
+                        await loadData("");
+                        const latestMonth = appState.months.length > 0
+                            ? appState.months[appState.months.length - 1]
+                            : fallbackCode;
+                        openWrappedFromData(latestMonth, snapshotFijos, snapshotOcio);
                         showToast("Mes cerrado y guardado en el historial");
                     }, 1500);
                 } catch (err) {
                     console.error("Error al limpiar Google Sheets:", err);
+                    openWrappedFromData(fallbackCode, snapshotFijos, snapshotOcio);
                 }
+            } else {
+                openWrappedFromData(fallbackCode, snapshotFijos, snapshotOcio);
+            }
+        }
+
+        // Build Resumen Data from expenses list
+        function buildWrappedStats(monthCode, fijosList, ocioList) {
+            const safeFijos = Array.isArray(fijosList) ? fijosList : [];
+            const safeOcio = Array.isArray(ocioList) ? ocioList : [];
+
+            const fijosSpent = safeFijos.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
+            const ocioSpent = safeOcio.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
+            const totalSpent = fijosSpent + ocioSpent;
+            const totalCount = safeFijos.length + safeOcio.length;
+
+            const allExpenses = [
+                ...safeFijos.map(x => ({ ...x, category: 'fijos', categoryLabel: 'Fijos' })),
+                ...safeOcio.map(x => ({ ...x, category: 'ocio', categoryLabel: 'Ocio' }))
+            ].sort((a, b) => (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0));
+
+            const topExpenses = allExpenses.slice(0, 3);
+            const topFijo = [...safeFijos].sort((a, b) => (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0))[0] || null;
+            const topOcio = [...safeOcio].sort((a, b) => (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0))[0] || null;
+
+            const fijosDiff = LIMITS.fijos - fijosSpent;
+            const ocioDiff = LIMITS.ocio - ocioSpent;
+            const totalDiff = LIMITS.total - totalSpent;
+
+            const fijosVerdict = fijosDiff >= 0
+                ? {
+                    ok: true,
+                    title: fijosDiff === 0 ? "Clavaste el límite de fijos" : `Ahorraste ${formatCurrency(fijosDiff)} en fijos`,
+                    subtitle: fijosDiff === 0
+                        ? `Gastaste exactamente los ${formatCurrency(LIMITS.fijos)} asignados a fijos.`
+                        : `Bien hecho: te quedaste ${formatCurrency(fijosDiff)} por debajo de tu límite de ${formatCurrency(LIMITS.fijos)}.`
+                }
+                : {
+                    ok: false,
+                    title: `Te pasaste ${formatCurrency(Math.abs(fijosDiff))} en fijos`,
+                    subtitle: `Ojo: superaste tu límite de ${formatCurrency(LIMITS.fijos)} en gastos fijos.`
+                };
+
+            const ocioVerdict = ocioDiff >= 0
+                ? {
+                    ok: true,
+                    title: ocioDiff === 0 ? "Clavaste el límite de ocio" : `Ahorraste ${formatCurrency(ocioDiff)} en ocio`,
+                    subtitle: ocioDiff === 0
+                        ? `Gastaste exactamente los ${formatCurrency(LIMITS.ocio)} asignados a ocio.`
+                        : `Bien hecho: te sobraron ${formatCurrency(ocioDiff)} de tu presupuesto de ocio.`
+                }
+                : {
+                    ok: false,
+                    title: `Te pasaste ${formatCurrency(Math.abs(ocioDiff))} en ocio`,
+                    subtitle: `Ojo: excediste en ${formatCurrency(Math.abs(ocioDiff))} tu límite de ${formatCurrency(LIMITS.ocio)} para ocio.`
+                };
+
+            const avgExpense = totalCount > 0 ? totalSpent / totalCount : 0;
+
+            return {
+                monthCode,
+                monthLabel: formatMonthLabel(monthCode),
+                fijosSpent,
+                ocioSpent,
+                totalSpent,
+                fijosCount: safeFijos.length,
+                ocioCount: safeOcio.length,
+                totalCount,
+                topExpenses,
+                topFijo,
+                topOcio,
+                fijosDiff,
+                ocioDiff,
+                totalDiff,
+                fijosVerdict,
+                ocioVerdict,
+                avgExpense
+            };
+        }
+
+        // Open Resumen directly from given arrays (used when closing month)
+        function openWrappedFromData(monthCode, fijosList, ocioList) {
+            wrappedData = buildWrappedStats(monthCode, fijosList, ocioList);
+            wrappedSlideIndex = 0;
+            renderWrappedModal();
+            document.getElementById('wrappedModal').classList.remove('hidden');
+        }
+
+        // Open Resumen from a closed month in history
+        async function openWrappedForMonth(monthCode) {
+            if (!monthCode) return;
+            showToast("Preparando resumen del mes...", "info");
+
+            if (monthCode === selectedMonth && (appState.fijos.length > 0 || appState.ocio.length > 0)) {
+                openWrappedFromData(monthCode, appState.fijos, appState.ocio);
+                return;
+            }
+
+            if (API_URL && !API_URL.includes("TU_SCRIPT_ID")) {
+                try {
+                    const response = await fetch(`${API_URL}?month=${encodeURIComponent(monthCode)}`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        openWrappedFromData(monthCode, data.fijos || [], data.ocio || []);
+                        return;
+                    }
+                } catch (err) {
+                    console.error("Error cargando datos para resumen:", err);
+                }
+            }
+
+            openWrappedFromData(monthCode, [], []);
+        }
+
+        function closeWrappedModal() {
+            document.getElementById('wrappedModal').classList.add('hidden');
+        }
+
+        function getWrappedSlides(stats) {
+            const topListHtml = stats.topExpenses.length === 0
+                ? `<p class="text-sm text-slate-400 italic py-6 text-center">No hubo gastos registrados en este mes.</p>`
+                : stats.topExpenses.map((exp, idx) => {
+                    const medals = ['🥇', '🥈', '🥉'];
+                    const badgeClass = exp.category === 'fijos'
+                        ? 'bg-blue-500/20 text-blue-300 border-blue-400/30'
+                        : 'bg-amber-500/20 text-amber-300 border-amber-400/30';
+                    return `
+                        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="text-xl shrink-0">${medals[idx] || '•'}</span>
+                                <div class="min-w-0">
+                                    <p class="font-bold text-sm text-white truncate">${exp.name}</p>
+                                    <span class="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}">${exp.categoryLabel}</span>
+                                </div>
+                            </div>
+                            <span class="font-extrabold text-base text-fuchsia-300 shrink-0">${formatCurrency(exp.amount)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+            const totalStatusHtml = stats.totalDiff >= 0
+                ? `<div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+                       <p class="text-xs uppercase tracking-wider font-bold text-emerald-300">Balance global</p>
+                       <p class="text-lg font-extrabold mt-0.5">Ahorraste ${formatCurrency(stats.totalDiff)} sobre los ${formatCurrency(LIMITS.total)}</p>
+                   </div>`
+                : `<div class="p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-200">
+                       <p class="text-xs uppercase tracking-wider font-bold text-rose-300">Balance global</p>
+                       <p class="text-lg font-extrabold mt-0.5">Te pasaste ${formatCurrency(Math.abs(stats.totalDiff))} de los ${formatCurrency(LIMITS.total)}</p>
+                   </div>`;
+
+            return [
+                // Slide 1: Portada
+                `
+                <div class="slide-enter space-y-5 py-2">
+                    <div class="inline-block px-3 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-200 text-xs font-semibold">
+                        ${stats.monthLabel}
+                    </div>
+                    <h3 class="text-3xl font-extrabold leading-tight bg-gradient-to-r from-white via-fuchsia-200 to-indigo-200 bg-clip-text text-transparent">
+                        Así se movió tu dinero este mes
+                    </h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        Registraste <strong class="text-white">${stats.totalCount}</strong> ${stats.totalCount === 1 ? 'gasto' : 'gastos'} entre fijos y ocio.
+                    </p>
+                    <div class="p-5 rounded-2xl bg-gradient-to-br from-indigo-600/40 to-fuchsia-600/30 border border-white/15">
+                        <span class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Total gastado</span>
+                        <p class="text-4xl font-extrabold text-white mt-1">${formatCurrency(stats.totalSpent)}</p>
+                        <p class="text-xs text-slate-300 mt-2">Límite mensual: ${formatCurrency(LIMITS.total)}</p>
+                    </div>
+                </div>
+                `,
+                // Slide 2: Top gastos
+                `
+                <div class="slide-enter space-y-4 py-2">
+                    <span class="text-xs uppercase tracking-widest text-fuchsia-300 font-bold">Tus gastos más altos</span>
+                    <h3 class="text-2xl font-extrabold text-white leading-snug">
+                        Los que más pesaron en tu mes
+                    </h3>
+                    <div class="space-y-2.5">
+                        ${topListHtml}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-1 text-xs">
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <span class="text-slate-400 block text-[10px]">Top en Fijos</span>
+                            <span class="font-bold text-blue-300 block truncate">${stats.topFijo ? stats.topFijo.name : '—'}</span>
+                            <span class="text-white font-semibold">${stats.topFijo ? formatCurrency(stats.topFijo.amount) : '0,00 €'}</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+                            <span class="text-slate-400 block text-[10px]">Top en Ocio</span>
+                            <span class="font-bold text-amber-300 block truncate">${stats.topOcio ? stats.topOcio.name : '—'}</span>
+                            <span class="text-white font-semibold">${stats.topOcio ? formatCurrency(stats.topOcio.amount) : '0,00 €'}</span>
+                        </div>
+                    </div>
+                </div>
+                `,
+                // Slide 3: Fijos & Ocio verdicts
+                `
+                <div class="slide-enter space-y-4 py-2">
+                    <span class="text-xs uppercase tracking-widest text-fuchsia-300 font-bold">Fijos vs Ocio</span>
+                    <h3 class="text-2xl font-extrabold text-white leading-snug">
+                        Cómo quedaste frente a tus límites
+                    </h3>
+
+                    <div class="p-4 rounded-2xl ${stats.fijosVerdict.ok ? 'bg-blue-500/15 border-blue-400/30' : 'bg-rose-500/15 border-rose-400/30'} border space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Gastos Fijos (${stats.fijosCount})</span>
+                            <span class="text-xs font-bold text-white">${formatCurrency(stats.fijosSpent)} / ${formatCurrency(LIMITS.fijos)}</span>
+                        </div>
+                        <p class="text-base font-extrabold ${stats.fijosVerdict.ok ? 'text-emerald-300' : 'text-rose-300'}">${stats.fijosVerdict.title}</p>
+                        <p class="text-xs text-slate-300">${stats.fijosVerdict.subtitle}</p>
+                    </div>
+
+                    <div class="p-4 rounded-2xl ${stats.ocioVerdict.ok ? 'bg-amber-500/15 border-amber-400/30' : 'bg-rose-500/15 border-rose-400/30'} border space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Ocio y Extras (${stats.ocioCount})</span>
+                            <span class="text-xs font-bold text-white">${formatCurrency(stats.ocioSpent)} / ${formatCurrency(LIMITS.ocio)}</span>
+                        </div>
+                        <p class="text-base font-extrabold ${stats.ocioVerdict.ok ? 'text-emerald-300' : 'text-rose-300'}">${stats.ocioVerdict.title}</p>
+                        <p class="text-xs text-slate-300">${stats.ocioVerdict.subtitle}</p>
+                    </div>
+                </div>
+                `,
+                // Slide 4: Cierre
+                `
+                <div class="slide-enter space-y-4 py-2">
+                    <span class="text-xs uppercase tracking-widest text-fuchsia-300 font-bold">Cierre del mes</span>
+                    <h3 class="text-2xl font-extrabold text-white leading-snug">
+                        ${stats.monthLabel} archivado
+                    </h3>
+                    ${totalStatusHtml}
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                            <span class="text-[11px] text-slate-400 block">Gasto medio</span>
+                            <span class="text-lg font-extrabold text-white">${formatCurrency(stats.avgExpense)}</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                            <span class="text-[11px] text-slate-400 block">Movimientos</span>
+                            <span class="text-lg font-extrabold text-white">${stats.totalCount}</span>
+                        </div>
+                    </div>
+                </div>
+                `
+            ];
+        }
+
+        function renderWrappedModal() {
+            if (!wrappedData) return;
+            const slides = getWrappedSlides(wrappedData);
+            const totalSlides = slides.length;
+            wrappedSlideIndex = Math.max(0, Math.min(wrappedSlideIndex, totalSlides - 1));
+
+            const progressContainer = document.getElementById('wrappedProgressBars');
+            progressContainer.style.gridTemplateColumns = `repeat(${totalSlides}, minmax(0, 1fr))`;
+            progressContainer.innerHTML = slides.map((_, i) => {
+                const fill = i < wrappedSlideIndex ? 'w-full bg-fuchsia-400' : (i === wrappedSlideIndex ? 'w-full bg-white' : 'w-0 bg-white/30');
+                return `<div class="h-1 rounded-full bg-white/15 overflow-hidden"><div class="h-full ${fill} transition-all duration-300"></div></div>`;
+            }).join('');
+
+            document.getElementById('wrappedSlideContainer').innerHTML = slides[wrappedSlideIndex];
+            document.getElementById('wrappedStepIndicator').textContent = `${wrappedSlideIndex + 1} / ${totalSlides}`;
+
+            const prevBtn = document.getElementById('wrappedPrevBtn');
+            const nextBtn = document.getElementById('wrappedNextBtn');
+            prevBtn.disabled = wrappedSlideIndex === 0;
+
+            if (wrappedSlideIndex === totalSlides - 1) {
+                nextBtn.innerHTML = `Listo <i class="fa-solid fa-check"></i>`;
+            } else {
+                nextBtn.innerHTML = `Siguiente <i class="fa-solid fa-chevron-right"></i>`;
+            }
+        }
+
+        function nextWrappedSlide() {
+            if (!wrappedData) return;
+            const totalSlides = getWrappedSlides(wrappedData).length;
+            if (wrappedSlideIndex < totalSlides - 1) {
+                wrappedSlideIndex++;
+                renderWrappedModal();
+            } else {
+                closeWrappedModal();
+            }
+        }
+
+        function prevWrappedSlide() {
+            if (wrappedSlideIndex > 0) {
+                wrappedSlideIndex--;
+                renderWrappedModal();
             }
         }
 
@@ -615,9 +954,14 @@
                                 <span class="text-slate-400 block text-[10px]">Total Gastado</span>
                                 <span class="font-bold text-indigo-600 text-sm">${formatCurrency(sum.totalSpent)}</span>
                             </div>
-                            <button onclick="changeMonth('${monthCode}')" class="${isSelected ? 'bg-indigo-600 text-white' : 'bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200'} text-xs font-semibold px-3.5 py-2 rounded-xl transition shrink-0">
-                                ${isSelected ? 'Viendo ahora' : 'Ver detalle'}
-                            </button>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button onclick="openWrappedForMonth('${monthCode}')" class="bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-800 text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1" title="Ver resumen del mes">
+                                    <i class="fa-solid fa-sparkles"></i> Resumen
+                                </button>
+                                <button onclick="changeMonth('${monthCode}')" class="${isSelected ? 'bg-indigo-600 text-white' : 'bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200'} text-xs font-semibold px-3.5 py-2 rounded-xl transition">
+                                    ${isSelected ? 'Viendo ahora' : 'Ver detalle'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `}).join('');
