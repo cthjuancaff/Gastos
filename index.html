@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Control de Gastos Mensuales</title>
-    <!-- Configuración para PWA / App Instalable sin Internet -->
+    <!-- Configuración para PWA / App Instalable -->
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Mis Gastos">
-    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2953/2953361.png">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -152,40 +151,6 @@
                 </div>
                 <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
                     <div id="globalProgressBar" class="bg-indigo-600 h-full transition-all duration-500 rounded-full" style="width: 0%"></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Charts Section: Barras por Subcategoría + Línea de Ritmo -->
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Gráfico de Barras por Subcategoría (Mayor a Menor) -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-chart-bar text-indigo-600"></i> Subcategorías (Mayor a Menor)
-                        </h2>
-                    </div>
-                    <p class="text-xs text-slate-500 mb-4">Comparativa visual del gasto por subcategoría (<span class="text-blue-600 font-semibold">Azul: Fijos</span> · <span class="text-amber-600 font-semibold">Ámbar: Ocio</span>).</p>
-                </div>
-                <div class="relative h-64 w-full">
-                    <canvas id="subcatBarChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Línea de Ritmo de Gasto Acumulado -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-chart-line text-emerald-600"></i> Ritmo de Gasto Mensual
-                        </h2>
-                        <span id="paceStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">En ritmo</span>
-                    </div>
-                    <p id="paceDescription" class="text-xs text-slate-500 mb-4">Gasto acumulado día a día frente a la línea ideal de 1.000,00 €.</p>
-                </div>
-                <div class="relative h-64 w-full">
-                    <canvas id="paceLineChart"></canvas>
                 </div>
             </div>
         </section>
@@ -339,6 +304,40 @@
                 </div>
             </div>
         </div>
+
+        <!-- Charts Section: Barras por Subcategoría + Línea de Ritmo -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Gráfico de Barras por Subcategoría (Mayor a Menor) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-bar text-indigo-600"></i> Subcategorías (Mayor a Menor)
+                        </h2>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4">Comparativa visual del gasto por subcategoría (<span class="text-blue-600 font-semibold">Azul: Fijos</span> · <span class="text-amber-600 font-semibold">Ámbar: Ocio</span>).</p>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="subcatBarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Línea de Ritmo de Gasto Acumulado -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-emerald-600"></i> Ritmo de Gasto Mensual
+                        </h2>
+                        <span id="paceStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">En ritmo</span>
+                    </div>
+                    <p id="paceDescription" class="text-xs text-slate-500 mb-4">Gasto acumulado día a día frente a la línea ideal de 1.000,00 €.</p>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="paceLineChart"></canvas>
+                </div>
+            </div>
+        </section>
 
         <!-- Monthly History Section -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
@@ -939,17 +938,18 @@
             }
 
             const idealAtCutoff = (LIMITS.total / daysInMonth) * maxDayToPlot;
+            const diffFromPace = runningTotal - idealAtCutoff;
             const paceBadge = document.getElementById('paceStatusBadge');
             const paceDesc = document.getElementById('paceDescription');
 
-            if (runningTotal > idealAtCutoff + 15) {
-                paceBadge.textContent = "Por encima del ritmo";
+            if (diffFromPace > 15) {
+                paceBadge.textContent = `+${formatCurrency(diffFromPace)} por encima del ritmo`;
                 paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700";
-            } else if (runningTotal < idealAtCutoff - 15) {
-                paceBadge.textContent = "Por debajo del ritmo";
+            } else if (diffFromPace < -15) {
+                paceBadge.textContent = `-${formatCurrency(Math.abs(diffFromPace))} por debajo del ritmo`;
                 paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
             } else {
-                paceBadge.textContent = "En ritmo";
+                paceBadge.textContent = `En ritmo (${diffFromPace >= 0 ? '+' : '-'}${formatCurrency(Math.abs(diffFromPace))})`;
                 paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
             }
 
