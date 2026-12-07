@@ -424,7 +424,7 @@
                 key: 'facturas_hogar',
                 label: 'Facturas y hogar',
                 parent: 'fijos',
-                icon: 'fa-house-bolt',
+                icon: 'fa-house',
                 badgeClass: 'bg-blue-100 text-blue-700',
                 conceptHint: 'Ej. Luz, agua, internet, alquiler...'
             },
@@ -472,7 +472,7 @@
                 key: 'estetica',
                 label: 'Estética',
                 parent: 'ocio',
-                icon: 'fa-sparkles',
+                icon: 'fa-wand-magic-sparkles',
                 badgeClass: 'bg-fuchsia-100 text-fuchsia-700',
                 conceptHint: 'Ej. Uñas, peluquería, cremas, depilación...'
             },
@@ -491,6 +491,7 @@
 
         let appState = { fijos: [], ocio: [], months: [], monthSummaries: {} };
         let selectedMonth = "";
+        let expandedSubcategories = {};
         let wrappedSlides = [];
         let currentWrappedIndex = 0;
 
@@ -598,6 +599,49 @@
         function onSubcatSelectChange() {
             updateDetectedParentBadge();
             syncConceptRecommendations();
+        }
+
+        function toggleSubcategoryDropdown(subcatKey) {
+            if (!subcatKey) return;
+            expandedSubcategories[subcatKey] = !expandedSubcategories[subcatKey];
+            render();
+        }
+
+        function renderSubcategoryBreakdownList(sortedSubs, accentIconClass) {
+            return sortedSubs.map(s => {
+                const isExpanded = !!expandedSubcategories[s.key];
+                const sortedItems = [...s.items].sort((a, b) => (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0));
+
+                const itemsHtml = sortedItems.length > 0
+                    ? sortedItems.map(item => `
+                        <div class="flex items-center justify-between py-1.5 px-2.5 bg-white rounded-lg border border-slate-100 text-[11px]">
+                            <div class="truncate pr-2">
+                                <span class="font-medium text-slate-700 block truncate">${escapeHtml(item.name)}</span>
+                                <span class="text-[10px] text-slate-400">${formatDate(item.date)}</span>
+                            </div>
+                            <span class="font-bold text-slate-800 shrink-0">${formatCurrency(item.amount)}</span>
+                        </div>
+                    `).join('')
+                    : `<p class="text-[11px] text-slate-400 italic py-1 px-1">No hay gastos en esta subcategoría.</p>`;
+
+                return `
+                    <div class="rounded-lg transition ${isExpanded ? 'bg-white/80 ring-1 ring-slate-200/80 p-1.5' : ''}">
+                        <button type="button" onclick="toggleSubcategoryDropdown('${escapeHtml(s.key)}')" aria-expanded="${isExpanded}"
+                            class="w-full flex items-center justify-between text-left text-slate-700 hover:text-slate-900 py-0.5 px-1 rounded transition cursor-pointer">
+                            <span class="truncate pr-2 flex items-center">
+                                <i class="fa-solid ${s.icon} ${accentIconClass} mr-1.5 shrink-0"></i>
+                                <span class="truncate">${escapeHtml(s.label)}</span>
+                                <span class="text-slate-400 ml-1 shrink-0">(${s.count})</span>
+                            </span>
+                            <span class="flex items-center gap-2 shrink-0">
+                                <span class="font-bold text-slate-800">${formatCurrency(s.total)}</span>
+                                <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px] text-slate-400"></i>
+                            </span>
+                        </button>
+                        ${isExpanded ? `<div class="mt-2 space-y-1.5">${itemsHtml}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
         }
 
         async function changeMonth(monthName) {
@@ -1331,20 +1375,10 @@
             renderCharts(subStats, combinedExpenses);
 
             const fijosBreakdownSorted = FIJOS_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            document.getElementById('fijosSubcatBreakdown').innerHTML = fijosBreakdownSorted.map(s => `
-                <div class="flex items-center justify-between text-slate-700">
-                    <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-blue-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
-                    <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
-                </div>
-            `).join('');
+            document.getElementById('fijosSubcatBreakdown').innerHTML = renderSubcategoryBreakdownList(fijosBreakdownSorted, 'text-blue-500');
 
             const ocioBreakdownSorted = OCIO_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            document.getElementById('ocioSubcatBreakdown').innerHTML = ocioBreakdownSorted.map(s => `
-                <div class="flex items-center justify-between text-slate-700">
-                    <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-amber-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
-                    <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
-                </div>
-            `).join('');
+            document.getElementById('ocioSubcatBreakdown').innerHTML = renderSubcategoryBreakdownList(ocioBreakdownSorted, 'text-amber-500');
 
             const fijosList = document.getElementById('fijosList');
             if (appState.fijos.length === 0) {
