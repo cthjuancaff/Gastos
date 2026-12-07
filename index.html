@@ -13,6 +13,8 @@
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Font Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- FontAwesome for icons -->
@@ -143,7 +145,6 @@
                     <p id="globalRemaining" class="text-2xl font-bold text-emerald-600 mt-1">1.000,00 €</p>
                 </div>
             </div>
-            <!-- Global Progress Bar -->
             <div>
                 <div class="flex justify-between text-sm font-medium text-slate-600 mb-1">
                     <span>Progreso del Gasto Global</span>
@@ -151,6 +152,40 @@
                 </div>
                 <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
                     <div id="globalProgressBar" class="bg-indigo-600 h-full transition-all duration-500 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Section: Barras por Subcategoría + Línea de Ritmo -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Gráfico de Barras por Subcategoría (Mayor a Menor) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-bar text-indigo-600"></i> Subcategorías (Mayor a Menor)
+                        </h2>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4">Comparativa visual del gasto por subcategoría (<span class="text-blue-600 font-semibold">Azul: Fijos</span> · <span class="text-amber-600 font-semibold">Ámbar: Ocio</span>).</p>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="subcatBarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Línea de Ritmo de Gasto Acumulado -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-emerald-600"></i> Ritmo de Gasto Mensual
+                        </h2>
+                        <span id="paceStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">En ritmo</span>
+                    </div>
+                    <p id="paceDescription" class="text-xs text-slate-500 mb-4">Gasto acumulado día a día frente a la línea ideal de 1.000,00 €.</p>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="paceLineChart"></canvas>
                 </div>
             </div>
         </section>
@@ -172,7 +207,6 @@
                         </div>
                     </div>
 
-                    <!-- Category Status -->
                     <div class="grid grid-cols-2 gap-3 mb-4">
                         <div class="bg-blue-50/50 p-3 rounded-xl border border-blue-100">
                             <span class="text-xs text-slate-500 block">Gastado</span>
@@ -184,7 +218,6 @@
                         </div>
                     </div>
 
-                    <!-- Progress bar -->
                     <div class="mb-5">
                         <div class="flex justify-between text-xs font-medium text-slate-500 mb-1">
                             <span>Consumo</span>
@@ -195,13 +228,11 @@
                         </div>
                     </div>
 
-                    <!-- Subcategory Breakdown: Fijos -->
                     <div class="mb-5 bg-blue-50/40 border border-blue-100/80 rounded-xl p-3.5">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-blue-800 mb-2.5">Desglose por subcategoría</p>
                         <div id="fijosSubcatBreakdown" class="space-y-2 text-xs"></div>
                     </div>
 
-                    <!-- Add Expense Form (Fijos Subcategories) -->
                     <form id="fijosForm" onsubmit="addExpense(event, 'fijos')" class="space-y-2.5 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
                         <h4 class="text-sm font-semibold text-slate-700">Añadir Gasto Fijo</h4>
                         <select id="fijosSubcat" onchange="syncConceptRecommendations()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -222,7 +253,6 @@
                         </div>
                     </form>
 
-                    <!-- Expenses List -->
                     <div>
                         <h4 class="text-sm font-semibold text-slate-700 mb-3 flex items-center justify-between">
                             <span>Historial Fijos</span>
@@ -249,7 +279,6 @@
                         </div>
                     </div>
 
-                    <!-- Category Status -->
                     <div class="grid grid-cols-2 gap-3 mb-4">
                         <div class="bg-amber-50/50 p-3 rounded-xl border border-amber-100">
                             <span class="text-xs text-slate-500 block">Gastado</span>
@@ -261,7 +290,6 @@
                         </div>
                     </div>
 
-                    <!-- Progress bar -->
                     <div class="mb-5">
                         <div class="flex justify-between text-xs font-medium text-slate-500 mb-1">
                             <span>Consumo</span>
@@ -272,13 +300,11 @@
                         </div>
                     </div>
 
-                    <!-- Subcategory Breakdown: Ocio -->
                     <div class="mb-5 bg-amber-50/40 border border-amber-100/80 rounded-xl p-3.5">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-2.5">Desglose por subcategoría</p>
                         <div id="ocioSubcatBreakdown" class="space-y-2 text-xs"></div>
                     </div>
 
-                    <!-- Add Expense Form (Ocio Subcategories) -->
                     <form id="ocioForm" onsubmit="addExpense(event, 'ocio')" class="space-y-2.5 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
                         <h4 class="text-sm font-semibold text-slate-700">Añadir Gasto de Ocio</h4>
                         <select id="ocioSubcat" onchange="syncConceptRecommendations()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -301,7 +327,6 @@
                         </div>
                     </form>
 
-                    <!-- Expenses List -->
                     <div>
                         <h4 class="text-sm font-semibold text-slate-700 mb-3 flex items-center justify-between">
                             <span>Historial Ocio / Extras</span>
@@ -355,7 +380,6 @@
     <div id="wrappedModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden items-center justify-center p-3 sm:p-6">
         <div id="wrappedCard" class="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl text-white transition-all duration-500 bg-gradient-to-br from-indigo-600 via-purple-600 to-fuchsia-600 border border-white/15 flex flex-col justify-between min-h-[540px] max-h-[90vh]">
 
-            <!-- Story Progress Bars -->
             <div class="pt-4 px-4 z-20">
                 <div id="wrappedProgressBars" class="grid grid-cols-5 gap-1.5 mb-3"></div>
                 <div class="flex items-center justify-between">
@@ -371,12 +395,8 @@
                 </div>
             </div>
 
-            <!-- Slide Content Container -->
-            <div id="wrappedSlideContent" class="px-6 py-4 flex-1 flex flex-col justify-center overflow-y-auto z-10">
-                <!-- Dynamic Slide Injected Here -->
-            </div>
+            <div id="wrappedSlideContent" class="px-6 py-4 flex-1 flex flex-col justify-center overflow-y-auto z-10"></div>
 
-            <!-- Navigation Footer -->
             <div class="p-4 bg-black/20 backdrop-blur-sm flex items-center justify-between gap-3 z-20">
                 <button id="wrappedPrevBtn" onclick="prevWrappedSlide()" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-30 disabled:pointer-events-none text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
@@ -395,15 +415,11 @@
         <span id="toastMessage">Operación realizada con éxito</span>
     </div>
 
-    <!-- JavaScript Application Logic -->
     <script>
-        // PEGA AQUÍ LA URL QUE TE DIO GOOGLE APPS SCRIPT:
         const API_URL = "https://script.google.com/macros/s/AKfycbxzDc880sTiuTwWvhj5G-RdifR31YoY1UQjil7H5BUhkiHB94vZeprQ6TAmJo-HS5y9/exec";
 
-        // Constants & State
         const LIMITS = { fijos: 500, ocio: 500, total: 1000 };
 
-        // Definición de subcategorías y su categoría madre ('fijos' | 'ocio')
         const SUBCATEGORIES = {
             facturas_hogar: {
                 key: 'facturas_hogar',
@@ -476,29 +492,13 @@
 
         let appState = { fijos: [], ocio: [], months: [], monthSummaries: {} };
         let selectedMonth = "";
-
-        // Wrapped State
         let wrappedSlides = [];
         let currentWrappedIndex = 0;
 
-        // Datos de ejemplo para probar la vista previa y el Resumen al cerrar mes si no hay conexión
-        const DEMO_PREVIEW_DATA = {
-            fijos: [
-                { id: "d1", name: "Alquiler / Hipoteca", amount: 280.00, subcategory: "facturas_hogar", date: new Date().toISOString() },
-                { id: "d2", name: "Gasolina Repsol", amount: 52.00, subcategory: "gasolina_transporte", date: new Date().toISOString() },
-                { id: "d3", name: "Compra semanal + detergente", amount: 118.00, subcategory: "supermercado_consumibles", date: new Date().toISOString() }
-            ],
-            ocio: [
-                { id: "d4", name: "Cena con amigos", amount: 64.00, subcategory: "comidas_cenas", date: new Date().toISOString() },
-                { id: "d5", name: "Merienda y café", amount: 18.50, subcategory: "comidas_cenas", date: new Date().toISOString() },
-                { id: "d6", name: "Peluquería y uñas", amount: 55.00, subcategory: "estetica", date: new Date().toISOString() },
-                { id: "d7", name: "Chaqueta entretiempo", amount: 69.00, subcategory: "ropa", date: new Date().toISOString() },
-                { id: "d8", name: "Regalo cumpleaños Ana", amount: 45.00, subcategory: "cumples_regalos", date: new Date().toISOString() }
-            ]
-        };
+        let subcatBarChartInstance = null;
+        let paceLineChartInstance = null;
 
-        // Normalizar etiqueta o clave de subcategoría recibida desde Sheets o local
-        function resolveSubcategoryKey(rawSub, category) {
+        function resolveSubcategoryKey(rawSub) {
             if (!rawSub) return null;
             if (SUBCATEGORIES[rawSub]) return rawSub;
             const normalized = String(rawSub).trim().toLowerCase();
@@ -508,9 +508,8 @@
             return found ? found.key : null;
         }
 
-        // Inferir subcategoría si un gasto antiguo no la traía guardada
         function inferSubcategory(item, category) {
-            const explicitKey = resolveSubcategoryKey(item.subcategory || item.subcategoria, category);
+            const explicitKey = resolveSubcategoryKey(item.subcategory || item.subcategoria);
             if (explicitKey) return explicitKey;
 
             const txt = (item.name || item.concepto || '').toLowerCase();
@@ -541,18 +540,15 @@
             }));
         }
 
-        // Helper: Format Currency
         function formatCurrency(amount) {
             return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(amount || 0);
         }
 
-        // Helper: Format Date
         function formatDate(dateString) {
             const options = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
             return new Date(dateString).toLocaleDateString('es-ES', options);
         }
 
-        // Helper: Format Month Label (e.g. "2026-12" -> "Diciembre 2026")
         function formatMonthLabel(sheetName) {
             const match = sheetName.match(/^(\d{4})-(\d{2})(.*)$/);
             if (!match) return sheetName;
@@ -563,14 +559,12 @@
             return label.charAt(0).toUpperCase() + label.slice(1) + suffix;
         }
 
-        // Actualizar indicador de categoría madre según la subcategoría elegida en el selector rápido
         function updateDetectedParentBadge() {
             const select = document.getElementById('subcatSelect');
             const badge = document.getElementById('detectedParentBadge');
             if (!select || !badge) return;
 
-            const subKey = select.value;
-            const sub = SUBCATEGORIES[subKey];
+            const sub = SUBCATEGORIES[select.value];
             if (!sub) return;
 
             if (sub.parent === 'fijos') {
@@ -582,7 +576,6 @@
             }
         }
 
-        // Sincronizar ejemplos de concepto según la subcategoría seleccionada en cada formulario
         function syncConceptRecommendations() {
             const quickSelect = document.getElementById('subcatSelect');
             const quickInput = document.getElementById('quickExpenseName');
@@ -603,48 +596,39 @@
             }
         }
 
-        // Manejador del selector rápido al cambiar de subcategoría
         function onSubcatSelectChange() {
             updateDetectedParentBadge();
             syncConceptRecommendations();
         }
 
-        // Cambiar mes seleccionado ("" = Mes actual)
         async function changeMonth(monthName) {
             selectedMonth = monthName || "";
             await loadData(selectedMonth);
         }
 
-        // Cargar datos de Google Sheets (Mes actual o mes archivado)
         async function loadData(monthName = "") {
             if (!API_URL || API_URL.includes("TU_SCRIPT_ID")) return;
             try {
                 const query = monthName ? `?month=${encodeURIComponent(monthName)}` : "";
                 const response = await fetch(`${API_URL}${query}`);
-                if (response.ok) {
-                    const data = await response.json();
-                    appState.fijos = normalizeExpenseList(data.fijos || [], 'fijos');
-                    appState.ocio = normalizeExpenseList(data.ocio || [], 'ocio');
-                    if (Array.isArray(data.months)) {
-                        appState.months = data.months;
-                    }
-                    if (data.monthSummaries && typeof data.monthSummaries === 'object') {
-                        appState.monthSummaries = data.monthSummaries;
-                    }
-                    updateMonthSelect();
-                    render();
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                appState.fijos = normalizeExpenseList(data.fijos || [], 'fijos');
+                appState.ocio = normalizeExpenseList(data.ocio || [], 'ocio');
+                if (Array.isArray(data.months)) {
+                    appState.months = data.months;
                 }
+                if (data.monthSummaries && typeof data.monthSummaries === 'object') {
+                    appState.monthSummaries = data.monthSummaries;
+                }
+                updateMonthSelect();
+                render();
             } catch (err) {
-                console.error("Error al cargar datos:", err);
-                if (appState.fijos.length === 0 && appState.ocio.length === 0) {
-                    appState.fijos = [...DEMO_PREVIEW_DATA.fijos];
-                    appState.ocio = [...DEMO_PREVIEW_DATA.ocio];
-                    render();
-                }
+                console.error("Error al cargar datos desde Google Sheets:", err);
+                showToast("No se pudo conectar con Google Sheets. Revisa el despliegue de Apps Script.", "error");
             }
         }
 
-        // Actualizar opciones del desplegable de meses
         function updateMonthSelect() {
             const select = document.getElementById('monthSelect');
             if (!select) return;
@@ -659,7 +643,6 @@
             });
         }
 
-        // Guardar gasto desde el selector rápido de subcategoría (determina automáticamente 'fijos' u 'ocio')
         async function addExpenseFromSubcategory(event) {
             event.preventDefault();
             if (selectedMonth !== "") {
@@ -681,13 +664,11 @@
             }
 
             await persistNewExpense(sub.parent, subcatKey, name, amount);
-
             nameInput.value = '';
             amountInput.value = '';
             nameInput.focus();
         }
 
-        // Guardar gasto desde cada bloque (fijos u ocio) con su desplegable de subcategoría
         async function addExpense(event, category) {
             event.preventDefault();
             if (selectedMonth !== "") {
@@ -709,12 +690,10 @@
             }
 
             await persistNewExpense(category, subcatKey, name, amount);
-
             nameInput.value = '';
             amountInput.value = '';
         }
 
-        // Lógica común para registrar el gasto y sincronizarlo con Google Sheets
         async function persistNewExpense(category, subcategory, name, amount) {
             const subLabel = SUBCATEGORIES[subcategory]?.label || '';
             const newExpense = {
@@ -739,7 +718,6 @@
             }
         }
 
-        // Delete Expense Function (vía GET)
         async function deleteExpense(category, id) {
             if (selectedMonth !== "") {
                 showToast("No se pueden borrar gastos de un mes cerrado", "info");
@@ -760,7 +738,6 @@
             }
         }
 
-        // Modal de Confirmación de Cierre de Mes
         function openCloseConfirmModal() {
             if (selectedMonth !== "") return;
             if (appState.fijos.length === 0 && appState.ocio.length === 0) {
@@ -778,7 +755,6 @@
             modal.classList.remove('flex');
         }
 
-        // Ejecutar Cierre de Mes y lanzar Resumen
         async function executeCloseMonth() {
             closeConfirmModal();
 
@@ -807,7 +783,6 @@
             }
         }
 
-        // Abrir Resumen desde una tarjeta del historial
         async function openArchivedWrapped(monthCode) {
             if (!API_URL || API_URL.includes("TU_SCRIPT_ID")) return;
             showToast("Preparando resumen de " + formatMonthLabel(monthCode) + "...", "info");
@@ -826,7 +801,6 @@
             }
         }
 
-        // Agrupar gastos por subcategoría para desgloses y Resumen
         function getSubcategoryTotals(fijosArr, ocioArr) {
             const stats = {};
             Object.keys(SUBCATEGORIES).forEach(key => {
@@ -855,7 +829,196 @@
             return stats;
         }
 
-        // Construir las 5 diapositivas del Resumen mensual con análisis por subcategorías
+        function getPeriodYearMonth() {
+            const match = selectedMonth.match(/^(\d{4})-(\d{2})/);
+            if (match) {
+                return {
+                    year: parseInt(match[1], 10),
+                    monthIndex: parseInt(match[2], 10) - 1,
+                    isCurrentMonth: false
+                };
+            }
+            const now = new Date();
+            return {
+                year: now.getFullYear(),
+                monthIndex: now.getMonth(),
+                isCurrentMonth: true
+            };
+        }
+
+        function renderCharts(subStats, allExpenses) {
+            if (typeof Chart === 'undefined') return;
+
+            // 1. Gráfico de Barras Horizontales por Subcategoría (Mayor a Menor)
+            const sortedSubs = Object.values(subStats).sort((a, b) => b.total - a.total);
+            const barLabels = sortedSubs.map(s => s.label);
+            const barValues = sortedSubs.map(s => Number(s.total.toFixed(2)));
+            const barColors = sortedSubs.map(s => s.parent === 'fijos' ? 'rgba(37, 99, 235, 0.85)' : 'rgba(245, 158, 11, 0.85)');
+            const barBorders = sortedSubs.map(s => s.parent === 'fijos' ? 'rgb(37, 99, 235)' : 'rgb(245, 158, 11)');
+
+            const barCtx = document.getElementById('subcatBarChart').getContext('2d');
+            if (subcatBarChartInstance) {
+                subcatBarChartInstance.destroy();
+            }
+            subcatBarChartInstance = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: barLabels,
+                    datasets: [{
+                        label: 'Gastado (€)',
+                        data: barValues,
+                        backgroundColor: barColors,
+                        borderColor: barBorders,
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${formatCurrency(ctx.parsed.x)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: v => `${v} €`,
+                                font: { size: 11 }
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.15)' }
+                        },
+                        y: {
+                            ticks: { font: { size: 11, weight: '500' } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            // 2. Línea de Ritmo de Gasto Acumulado vs Línea Ideal (1.000 €)
+            const { year, monthIndex, isCurrentMonth } = getPeriodYearMonth();
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+            const now = new Date();
+            const isSameRealMonth = now.getFullYear() === year && now.getMonth() === monthIndex;
+            const maxDayToPlot = (isCurrentMonth || isSameRealMonth) ? Math.min(daysInMonth, now.getDate()) : daysInMonth;
+
+            const dailySpend = new Array(daysInMonth + 1).fill(0);
+            allExpenses.forEach(item => {
+                const d = new Date(item.date);
+                if (!isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === monthIndex) {
+                    const dayNum = d.getDate();
+                    if (dayNum >= 1 && dayNum <= daysInMonth) {
+                        dailySpend[dayNum] += Number(item.amount) || 0;
+                    }
+                }
+            });
+
+            const dayLabels = [];
+            const idealPaceSeries = [];
+            const actualPaceSeries = [];
+            let runningTotal = 0;
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                dayLabels.push(`D${day}`);
+                const idealVal = (LIMITS.total / daysInMonth) * day;
+                idealPaceSeries.push(Number(idealVal.toFixed(2)));
+
+                if (day <= maxDayToPlot) {
+                    runningTotal += dailySpend[day];
+                    actualPaceSeries.push(Number(runningTotal.toFixed(2)));
+                } else {
+                    actualPaceSeries.push(null);
+                }
+            }
+
+            const idealAtCutoff = (LIMITS.total / daysInMonth) * maxDayToPlot;
+            const paceBadge = document.getElementById('paceStatusBadge');
+            const paceDesc = document.getElementById('paceDescription');
+
+            if (runningTotal > idealAtCutoff + 15) {
+                paceBadge.textContent = "Por encima del ritmo";
+                paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700";
+            } else if (runningTotal < idealAtCutoff - 15) {
+                paceBadge.textContent = "Por debajo del ritmo";
+                paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+            } else {
+                paceBadge.textContent = "En ritmo";
+                paceBadge.className = "text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
+            }
+
+            paceDesc.textContent = `Acumulado al día ${maxDayToPlot}: ${formatCurrency(runningTotal)} (ritmo ideal: ${formatCurrency(idealAtCutoff)}).`;
+
+            const lineCtx = document.getElementById('paceLineChart').getContext('2d');
+            if (paceLineChartInstance) {
+                paceLineChartInstance.destroy();
+            }
+            paceLineChartInstance = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: dayLabels,
+                    datasets: [
+                        {
+                            label: 'Gasto acumulado',
+                            data: actualPaceSeries,
+                            borderColor: 'rgb(79, 70, 229)',
+                            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                            borderWidth: 2.5,
+                            tension: 0.25,
+                            fill: true,
+                            pointRadius: 2,
+                            spanGaps: false
+                        },
+                        {
+                            label: 'Ritmo ideal (1.000 €)',
+                            data: idealPaceSeries,
+                            borderColor: 'rgb(148, 163, 184)',
+                            borderDash: [5, 5],
+                            borderWidth: 1.75,
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ctx.parsed.y !== null ? ` ${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}` : null
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { maxTicksLimit: 8, font: { size: 10 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: v => `${v} €`,
+                                font: { size: 11 }
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.15)' }
+                        }
+                    }
+                }
+            });
+        }
+
         function launchWrapped(fijosArr, ocioArr, periodTitle) {
             const normFijos = normalizeExpenseList(fijosArr, 'fijos');
             const normOcio = normalizeExpenseList(ocioArr, 'ocio');
@@ -881,7 +1044,6 @@
             const totalCount = allExpenses.length;
             const avgTicket = totalCount > 0 ? totalSpent / totalCount : 0;
 
-            // Slide 1: Portada del Mes
             const slide1 = {
                 gradient: "from-indigo-600 via-violet-600 to-fuchsia-600",
                 html: `
@@ -906,7 +1068,6 @@
                 `
             };
 
-            // Slide 2: Top 3 Gastos más altos
             const top3Html = top3.length > 0 ? top3.map((item, idx) => {
                 const subLabel = SUBCATEGORIES[item.subcategory]?.label || item.categoryLabel;
                 return `
@@ -939,17 +1100,14 @@
                 `
             };
 
-            // Slide 3: Fijos por subcategorías (ordenados de mayor a menor gasto)
             const fijosSaved = fijosDiff >= 0;
             const fijosSorted = FIJOS_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            const fijosSubHtml = fijosSorted.map(s => {
-                return `
-                    <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-2 text-xs">
-                        <span class="font-medium truncate pr-2"><i class="fa-solid ${s.icon} mr-1.5 opacity-80"></i>${escapeHtml(s.label)} (${s.count})</span>
-                        <span class="font-bold shrink-0">${formatCurrency(s.total)}</span>
-                    </div>
-                `;
-            }).join('');
+            const fijosSubHtml = fijosSorted.map(s => `
+                <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-2 text-xs">
+                    <span class="font-medium truncate pr-2"><i class="fa-solid ${s.icon} mr-1.5 opacity-80"></i>${escapeHtml(s.label)} (${s.count})</span>
+                    <span class="font-bold shrink-0">${formatCurrency(s.total)}</span>
+                </div>
+            `).join('');
 
             const slide3 = {
                 gradient: fijosSaved ? "from-blue-600 via-cyan-600 to-teal-500" : "from-blue-700 via-indigo-700 to-rose-600",
@@ -972,17 +1130,14 @@
                 `
             };
 
-            // Slide 4: Ocio desglosado por subcategorías (ordenados de mayor a menor gasto)
             const ocioSaved = ocioDiff >= 0;
             const ocioSorted = OCIO_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            const ocioSubHtml = ocioSorted.map(s => {
-                return `
-                    <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-1.5 text-xs">
-                        <span class="font-medium truncate pr-2"><i class="fa-solid ${s.icon} mr-1.5 opacity-80"></i>${escapeHtml(s.label)} (${s.count})</span>
-                        <span class="font-bold shrink-0">${formatCurrency(s.total)}</span>
-                    </div>
-                `;
-            }).join('');
+            const ocioSubHtml = ocioSorted.map(s => `
+                <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-1.5 text-xs">
+                    <span class="font-medium truncate pr-2"><i class="fa-solid ${s.icon} mr-1.5 opacity-80"></i>${escapeHtml(s.label)} (${s.count})</span>
+                    <span class="font-bold shrink-0">${formatCurrency(s.total)}</span>
+                </div>
+            `).join('');
 
             const slide4 = {
                 gradient: ocioSaved ? "from-emerald-600 via-teal-600 to-cyan-600" : "from-amber-600 via-orange-600 to-rose-600",
@@ -1005,7 +1160,6 @@
                 `
             };
 
-            // Slide 5: Balance Final
             const globalSaved = totalDiff >= 0;
             const slide5 = {
                 gradient: globalSaved ? "from-emerald-600 via-indigo-600 to-purple-700" : "from-rose-600 via-purple-700 to-slate-900",
@@ -1103,7 +1257,6 @@
             modal.classList.remove('flex');
         }
 
-        // Render Application Interface
         function render() {
             const isArchive = selectedMonth !== "";
 
@@ -1138,7 +1291,6 @@
             const ocioSpent = appState.ocio.reduce((sum, item) => sum + item.amount, 0);
             const totalSpent = fijosSpent + ocioSpent;
 
-            // Fijos
             document.getElementById('fijosSpent').textContent = formatCurrency(fijosSpent);
             const fijosRem = LIMITS.fijos - fijosSpent;
             const fijosRemEl = document.getElementById('fijosRemaining');
@@ -1150,7 +1302,6 @@
             document.getElementById('fijosProgressBar').style.width = `${fijosPct}%`;
             document.getElementById('fijosCount').textContent = appState.fijos.length;
 
-            // Ocio
             document.getElementById('ocioSpent').textContent = formatCurrency(ocioSpent);
             const ocioRem = LIMITS.ocio - ocioSpent;
             const ocioRemEl = document.getElementById('ocioRemaining');
@@ -1162,7 +1313,6 @@
             document.getElementById('ocioProgressBar').style.width = `${ocioPct}%`;
             document.getElementById('ocioCount').textContent = appState.ocio.length;
 
-            // Global
             document.getElementById('globalSpent').textContent = formatCurrency(totalSpent);
             const globalRem = LIMITS.total - totalSpent;
             const globalRemEl = document.getElementById('globalRemaining');
@@ -1173,30 +1323,29 @@
             document.getElementById('globalPercentage').textContent = `${globalPct}%`;
             document.getElementById('globalProgressBar').style.width = `${globalPct}%`;
 
-            // Desglose de subcategorías en Fijos y Ocio (ordenados de mayor a menor gasto)
             const subStats = getSubcategoryTotals(appState.fijos, appState.ocio);
+            const combinedExpenses = [
+                ...appState.fijos.map(x => ({ ...x, category: 'fijos' })),
+                ...appState.ocio.map(x => ({ ...x, category: 'ocio' }))
+            ];
+            renderCharts(subStats, combinedExpenses);
 
             const fijosBreakdownSorted = FIJOS_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            document.getElementById('fijosSubcatBreakdown').innerHTML = fijosBreakdownSorted.map(s => {
-                return `
-                    <div class="flex items-center justify-between text-slate-700">
-                        <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-blue-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
-                        <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
-                    </div>
-                `;
-            }).join('');
+            document.getElementById('fijosSubcatBreakdown').innerHTML = fijosBreakdownSorted.map(s => `
+                <div class="flex items-center justify-between text-slate-700">
+                    <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-blue-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
+                    <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
+                </div>
+            `).join('');
 
             const ocioBreakdownSorted = OCIO_SUBCATS.map(k => subStats[k]).sort((a, b) => b.total - a.total);
-            document.getElementById('ocioSubcatBreakdown').innerHTML = ocioBreakdownSorted.map(s => {
-                return `
-                    <div class="flex items-center justify-between text-slate-700">
-                        <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-amber-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
-                        <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
-                    </div>
-                `;
-            }).join('');
+            document.getElementById('ocioSubcatBreakdown').innerHTML = ocioBreakdownSorted.map(s => `
+                <div class="flex items-center justify-between text-slate-700">
+                    <span class="truncate pr-2"><i class="fa-solid ${s.icon} text-amber-500 mr-1.5"></i>${escapeHtml(s.label)} <span class="text-slate-400">(${s.count})</span></span>
+                    <span class="font-bold text-slate-800 shrink-0">${formatCurrency(s.total)}</span>
+                </div>
+            `).join('');
 
-            // Render List: Fijos
             const fijosList = document.getElementById('fijosList');
             if (appState.fijos.length === 0) {
                 fijosList.innerHTML = '<p class="text-xs text-slate-400 text-center py-4 italic">No hay gastos fijos registrados</p>';
@@ -1223,7 +1372,6 @@
                 `}).join('');
             }
 
-            // Render List: Ocio
             const ocioList = document.getElementById('ocioList');
             if (appState.ocio.length === 0) {
                 ocioList.innerHTML = '<p class="text-xs text-slate-400 text-center py-4 italic">No hay gastos de ocio registrados</p>';
@@ -1250,7 +1398,6 @@
                 `}).join('');
             }
 
-            // Render Archived Months List
             const sortedMonths = [...appState.months].reverse();
             document.getElementById('historyCount').textContent = `${sortedMonths.length} meses guardados`;
             const historyList = document.getElementById('historyList');
@@ -1336,7 +1483,6 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // Custom Toast Notification
         function showToast(message, type = "success") {
             const toast = document.getElementById('toast');
             const toastIcon = document.getElementById('toastIcon');
@@ -1361,7 +1507,6 @@
             }, 3000);
         }
 
-        // Initial Load on Page Startup
         window.onload = function() {
             updateDetectedParentBadge();
             syncConceptRecommendations();
